@@ -22,8 +22,8 @@ type Event struct {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("Использование: github-activity <username>")
-		return
+		fmt.Fprintln(os.Stderr, "Please, enter your username with this pattern: github-activity <username>")
+		os.Exit(1)
 	}
 
 	username := os.Args[1]
@@ -33,20 +33,22 @@ func main() {
 	resp, err := http.Get(url)
 
 	if err != nil {
-		fmt.Println("Произошла ошибка при запросе", err)
-		return
+		fmt.Fprintln(os.Stderr, "Request failed:", err)
+		os.Exit(1)
 	}
 
+	defer resp.Body.Close()
+
 	if resp.StatusCode != 200 {
-		fmt.Printf("Не удалось получить активность (код %d). Проверь имя пользователя.\n", resp.StatusCode)
-		return
+		fmt.Fprintf(os.Stderr, "Failed to fetch activity (status %d). Check the username.\n", resp.StatusCode)
+		os.Exit(1)
 	}
 
 	body, err := io.ReadAll(resp.Body)
 
 	if err != nil {
-		fmt.Println("Произошла ошибка при получении событий", err)
-		return
+		fmt.Fprintln(os.Stderr, "Failed to read response body:", err)
+		os.Exit(1)
 	}
 
 	var events []Event
@@ -54,8 +56,8 @@ func main() {
 	err = json.Unmarshal(body, &events)
 
 	if err != nil {
-		fmt.Println("Не удалось распарсить ответ:", err)
-		return
+		fmt.Fprintln(os.Stderr, "Failed to parse response:", err)
+		os.Exit(1)
 	}
 
 	for _, event := range events {
