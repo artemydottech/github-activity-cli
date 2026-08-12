@@ -2,10 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+)
+
+var (
+	errUserNotFound = errors.New("user not found")
+	errBadStatus    = errors.New("unexpected status code")
 )
 
 type Event struct {
@@ -28,38 +34,21 @@ func main() {
 
 	username := os.Args[1]
 
-	url := fmt.Sprintf("https://api.github.com/users/%s/events", username)
-
-	resp, err := http.Get(url)
+	events, err := fetchEvents(username)
 
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Request failed:", err)
+		if errors.Is(err, errUserNotFound) {
+			fmt.Fprintf(os.Stderr, "User %q not found. Check the username.\n", username)
+		} else {
+			fmt.Fprintln(os.Stderr, err)
+		}
 		os.Exit(1)
 	}
 
-	defer resp.Body.Close()
+	printEvents(events)
+}
 
-	if resp.StatusCode != 200 {
-		fmt.Fprintf(os.Stderr, "Failed to fetch activity (status %d). Check the username.\n", resp.StatusCode)
-		os.Exit(1)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Failed to read response body:", err)
-		os.Exit(1)
-	}
-
-	var events []Event
-
-	err = json.Unmarshal(body, &events)
-
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Failed to parse response:", err)
-		os.Exit(1)
-	}
-
+func printEvents(events []Event) {
 	for _, event := range events {
 		switch event.Type {
 		case "PushEvent":
@@ -76,4 +65,38 @@ func main() {
 			fmt.Printf("Some event in %s\n", event.Repo.Name)
 		}
 	}
+}
+
+func fetchEvents(username string) ([]Event, error) {
+	url := fmt.Sprintf("https://api.github.com/users/%s/events", username)
+	resp, err := http.Get(url)
+
+	if err != nil {
+		return nil, fmt.Errorf("requesting github api: %w", err)
+	}
+
+	defer resp.Body.Close()
+
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return nil, fmt.Errorf("checking user %s: %w", username, errUserNotFound)
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("%w: %d", errBadStatus, resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+
+	if err != nil {
+		return nil, fmt.Errorf("reading response body: %w", err)
+	}
+
+	var events []Event
+
+	err = json.Unmarshal(body, &events)
+
+	if err != nil {
+		return nil, fmt.Errorf("decoding events: %w", err)
+	}
+
+	return events, nil
 }
