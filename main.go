@@ -53,6 +53,9 @@ func main() {
 	printEvents(events)
 }
 
+// Overridden in tests to point at a local server.
+var apiRoot = "https://api.github.com"
+
 var issueActions = map[string]string{
 	"opened":     "Opened",
 	"closed":     "Closed",
@@ -71,31 +74,38 @@ func issueAction(action string) string {
 }
 
 func printEvents(events []Event) {
+	writeEvents(os.Stdout, events)
+}
+
+func writeEvents(out io.Writer, events []Event) {
 	if len(events) == 0 {
-		fmt.Println("No public activity")
+		fmt.Fprintln(out, "No public activity")
 		return
 	}
 
 	for _, event := range events {
-		switch event.Type {
-		case "PushEvent":
-			if event.Payload.Size > 0 {
-				fmt.Printf("Pushed %d commits to %s\n", event.Payload.Size, event.Repo.Name)
-			} else {
-				fmt.Printf("Pushed to %s\n", event.Repo.Name)
-			}
-		case "WatchEvent":
-			fmt.Printf("Starred %s\n", event.Repo.Name)
-		case "IssuesEvent":
-			fmt.Printf("%s an issue in %s\n", issueAction(event.Payload.Action), event.Repo.Name)
-		default:
-			fmt.Printf("Some event in %s\n", event.Repo.Name)
+		fmt.Fprintln(out, describe(event))
+	}
+}
+
+func describe(event Event) string {
+	switch event.Type {
+	case "PushEvent":
+		if event.Payload.Size > 0 {
+			return fmt.Sprintf("Pushed %d commits to %s", event.Payload.Size, event.Repo.Name)
 		}
+		return fmt.Sprintf("Pushed to %s", event.Repo.Name)
+	case "WatchEvent":
+		return fmt.Sprintf("Starred %s", event.Repo.Name)
+	case "IssuesEvent":
+		return fmt.Sprintf("%s an issue in %s", issueAction(event.Payload.Action), event.Repo.Name)
+	default:
+		return fmt.Sprintf("Some event in %s", event.Repo.Name)
 	}
 }
 
 func fetchEvents(username string) ([]Event, error) {
-	url := fmt.Sprintf("https://api.github.com/users/%s/events", username)
+	url := fmt.Sprintf("%s/users/%s/events", apiRoot, username)
 
 	request, err := http.NewRequest(http.MethodGet, url, nil)
 
