@@ -71,6 +71,11 @@ func issueAction(action string) string {
 }
 
 func printEvents(events []Event) {
+	if len(events) == 0 {
+		fmt.Println("No public activity")
+		return
+	}
+
 	for _, event := range events {
 		switch event.Type {
 		case "PushEvent":
