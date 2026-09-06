@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 )
 
 var (
@@ -90,7 +91,19 @@ func printEvents(events []Event) {
 
 func fetchEvents(username string) ([]Event, error) {
 	url := fmt.Sprintf("https://api.github.com/users/%s/events", username)
-	resp, err := http.Get(url)
+
+	request, err := http.NewRequest(http.MethodGet, url, nil)
+
+	if err != nil {
+		return nil, fmt.Errorf("building request: %w", err)
+	}
+
+	// GitHub answers 403 to callers without a User-Agent.
+	request.Header.Set("User-Agent", "github-activity-cli")
+	request.Header.Set("Accept", "application/vnd.github+json")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(request)
 
 	if err != nil {
 		return nil, fmt.Errorf("requesting github api: %w", err)
