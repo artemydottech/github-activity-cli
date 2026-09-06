@@ -48,6 +48,23 @@ func main() {
 	printEvents(events)
 }
 
+var issueActions = map[string]string{
+	"opened":     "Opened",
+	"closed":     "Closed",
+	"reopened":   "Reopened",
+	"assigned":   "Assigned",
+	"labeled":    "Labeled",
+	"edited":     "Edited",
+	"milestoned": "Milestoned",
+}
+
+func issueAction(action string) string {
+	if verb, ok := issueActions[action]; ok {
+		return verb
+	}
+	return "Touched"
+}
+
 func printEvents(events []Event) {
 	for _, event := range events {
 		switch event.Type {
@@ -60,7 +77,7 @@ func printEvents(events []Event) {
 		case "WatchEvent":
 			fmt.Printf("Starred %s\n", event.Repo.Name)
 		case "IssuesEvent":
-			fmt.Printf("Opened a new issue in %s\n", event.Repo.Name)
+			fmt.Printf("%s an issue in %s\n", issueAction(event.Payload.Action), event.Repo.Name)
 		default:
 			fmt.Printf("Some event in %s\n", event.Repo.Name)
 		}
