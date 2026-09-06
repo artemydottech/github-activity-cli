@@ -11,6 +11,7 @@ import (
 
 var (
 	errUserNotFound = errors.New("user not found")
+	errRateLimited  = errors.New("github rate limit reached")
 	errBadStatus    = errors.New("unexpected status code")
 )
 
@@ -37,9 +38,12 @@ func main() {
 	events, err := fetchEvents(username)
 
 	if err != nil {
-		if errors.Is(err, errUserNotFound) {
+		switch {
+		case errors.Is(err, errUserNotFound):
 			fmt.Fprintf(os.Stderr, "User %q not found. Check the username.\n", username)
-		} else {
+		case errors.Is(err, errRateLimited):
+			fmt.Fprintln(os.Stderr, "GitHub is rate limiting unauthenticated requests. Try again later.")
+		default:
 			fmt.Fprintln(os.Stderr, err)
 		}
 		os.Exit(1)
@@ -97,6 +101,8 @@ func fetchEvents(username string) ([]Event, error) {
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, fmt.Errorf("checking user %s: %w", username, errUserNotFound)
+	case resp.StatusCode == http.StatusForbidden, resp.StatusCode == http.StatusTooManyRequests:
+		return nil, fmt.Errorf("%w: try again later", errRateLimited)
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("%w: %d", errBadStatus, resp.StatusCode)
 	}
